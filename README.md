@@ -47,6 +47,11 @@ world-regdomain unit represents Linux's safe baseline: channels 1–11 are
 active CCK/OFDM, 12–13 are passive CCK/OFDM, and channel 14 is passive
 CCK-only. EFUSE channel-plan mapping and the country-IE notifier remain open.
 
+The private kernel configuration and both native build tools validate the
+same 49 distinct C units, including `rtwn8723be_dm.c`. Private RTL kernel
+configurations exclude `i915drmkms` so that WLAN build checks run independently
+of the graphics driver.
+
 The 46th unit remains an unbound, resource-journaled pre-`RUNNING` recovery
 owner. The 47th high-level BTC `get`/`set` policy and 48th atomic BTC-context
 builder now participate in genuine native `bt_prepare`. The new 49th unit

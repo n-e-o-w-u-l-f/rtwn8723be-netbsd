@@ -20,6 +20,8 @@ import shlex
 import socket
 import subprocess
 
+from configure_hp_native_kernel_shadow import select_native_units
+
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = Path("/root/hp-driver-port-20261005")
 NATIVE_SRC = STAGE / "netbsd-native/sys/dev/pci"
@@ -27,7 +29,6 @@ OBJDIR = STAGE / "native-obj"
 MAKE = STAGE / "native-tools/bin/nbmake-amd64"
 COMPILER = str(STAGE / "native-tools/bin/x86_64--netbsd-gcc")
 MANIFEST = ROOT / "config/files.rtwn8723be_native"
-RULE = re.compile(r"^file\s+dev/pci/(rtwn8723be_\w+\.c)\s+rtwn8723be_native\s*$", re.M)
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -47,9 +48,10 @@ def main():
         parser.error("REFUSED: use a normal owner account, never root or kernel installer")
     if not (OBJDIR / "machine/cdefs.h").is_file() or not MAKE.is_file():
         parser.error("original generated native build tree is unavailable")
-    all_units = RULE.findall(MANIFEST.read_text())
-    if len(all_units) != 48 or len(set(all_units)) != 48:
-        parser.error("unexpected native source closure; verify current manifest")
+    try:
+        all_units = select_native_units(MANIFEST.read_text(encoding="utf-8"), ROOT / "src")
+    except RuntimeError as error:
+        parser.error(str(error))
     if args.only is not None:
         if args.only not in all_units:
             parser.error("--only must name exactly one selected manifest source")
@@ -78,8 +80,6 @@ def main():
         for filename in all_units:
             source = ROOT / "src" / filename
             frozen = NATIVE_SRC / filename
-            if not source.is_file():
-                raise RuntimeError("missing current native source: " + filename)
             if not frozen.is_file() and not args.abi_only:
                 raise RuntimeError("missing source from generated kernel tree: " + filename)
             objname = source.stem + ".o"

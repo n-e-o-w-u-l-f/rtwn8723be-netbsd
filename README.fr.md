@@ -4,6 +4,11 @@
 
 Pilote expérimental et mise en service du Realtek RTL8723BE sous NetBSD.
 
+La configuration privée du noyau et les deux outils de compilation native
+vérifient les mêmes 49 fichiers source C distincts, dont `rtwn8723be_dm.c`.
+Les configurations privées du noyau RTL excluent `i915drmkms` pour vérifier
+la compilation du pilote Wi-Fi indépendamment du pilote graphique.
+
 ## Fichiers du projet
 
 - [STATUS.md](STATUS.md)

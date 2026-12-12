@@ -44,6 +44,23 @@ assert len(files) == 49
 assert len(set(files)) == 49
 assert any("dev/pci/rtwn8723be_dm.c " in line for line in files)
 
+selected = MODULE.select_native_units(manifest, ROOT / "src")
+assert len(selected) == 49
+assert "rtwn8723be_dm.c" in selected
+dm_line = next(line for line in files if "dev/pci/rtwn8723be_dm.c " in line)
+for invalid_manifest, message in (
+    (manifest.replace(dm_line + "\n", ""), "canonical native manifest is incomplete"),
+    (manifest.replace(dm_line, files[0]), "canonical native manifest is incomplete"),
+    (manifest.replace("rtwn8723be_dm.c", "rtwn8723be_missing_test.c"),
+     "native manifest references unknown source: rtwn8723be_missing_test.c"),
+):
+    try:
+        MODULE.select_native_units(invalid_manifest, ROOT / "src")
+    except RuntimeError as error:
+        assert str(error) == message
+    else:
+        raise AssertionError("invalid native manifest was accepted")
+
 inputs = MODULE.default_hp_shadow_inputs()
 assert inputs["sys"] == Path("/usr/src/sys")
 assert inputs["nbconfig"] == Path("/usr/tools/bin/nbconfig")
@@ -80,5 +97,9 @@ assert private_config.splitlines() == [
     'no i915drmkms*',
     'rtwn8723be_native* at pci? dev ? function ?',
 ]
+assert MODULE.render_private_config("arch/amd64/conf/GENERIC", "HP-RTL-NATIVE-20261005") == (
+    private_config.replace('ident "RTWN8723BE-NATIVE-SHADOW"',
+                           'ident "HP-RTL-NATIVE-20261005"')
+)
 
 print("RTL_PRIVATE_SHADOW_MANIFEST_MERGE_OK")

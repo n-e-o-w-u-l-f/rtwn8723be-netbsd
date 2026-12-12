@@ -70,8 +70,8 @@ def hp_shadow_paths(inputs: dict[str, Path]) -> dict[str, Path]:
     }
 
 
-def render_private_pci_manifest(base: str, native_manifest: str) -> str:
-    """Replace only native declarations with the canonical project manifest."""
+def select_native_units(native_manifest: str, source_dir: Path | None = None) -> list[str]:
+    """Validate the canonical PCI manifest and return its selected C units."""
     selected = SELECTED.findall(native_manifest)
     declarations = native_manifest.splitlines()
     if (len(selected) != NATIVE_C_UNIT_COUNT or
@@ -81,6 +81,16 @@ def render_private_pci_manifest(base: str, native_manifest: str) -> str:
             sum(line.startswith("attach  rtwn8723be_native at pci")
                 for line in declarations) != 1):
         raise RuntimeError("canonical native manifest is incomplete")
+    if source_dir is not None:
+        for name in selected:
+            if not (source_dir / name).is_file():
+                raise RuntimeError("native manifest references unknown source: " + name)
+    return selected
+
+
+def render_private_pci_manifest(base: str, native_manifest: str) -> str:
+    """Replace only native declarations with the canonical project manifest."""
+    select_native_units(native_manifest)
     filtered = [line for line in base.splitlines()
                 if not OLD_DECLARATION.match(line)]
     return "\n".join(filtered).rstrip("\n") + "\n\n" + \
@@ -95,11 +105,11 @@ def private_dryrun_rule_present(output: str, source_name: str,
             "/usr/src/" not in output)
 
 
-def render_private_config(baseline_include: str) -> str:
+def render_private_config(baseline_include: str, ident: str = PRIVATE_CONFIG_NAME) -> str:
     """Keep an unbootable i915 path out of every private RTL candidate."""
     return (
         f'include "{baseline_include}"\n'
-        f'ident "{PRIVATE_CONFIG_NAME}"\n'
+        f'ident "{ident}"\n'
         'no rtwn*\n'
         'no i915drmkms*\n'
         'rtwn8723be_native* at pci? dev ? function ?\n')
@@ -139,13 +149,11 @@ def main() -> None:
     if any(not (source_common / relative).exists()
            for relative in COMMON_REQUIRED_RELATIVE_PATHS):
         parser.error("immutable NetBSD common include tree unavailable")
-    selected = SELECTED.findall(MANIFEST.read_text())
-    if (len(selected) != NATIVE_C_UNIT_COUNT or
-            len(set(selected)) != NATIVE_C_UNIT_COUNT):
-        parser.error("unexpected native C-unit manifest cardinality")
-    expected_c = {p.name for p in (ROOT / "src").glob("rtwn8723be_*.c")}
-    if not set(selected).issubset(expected_c):
-        parser.error("native manifest references unknown repository sources")
+    native_manifest = MANIFEST.read_text(encoding="utf-8")
+    try:
+        selected = select_native_units(native_manifest, ROOT / "src")
+    except RuntimeError as error:
+        parser.error(str(error))
     out = args.output.resolve()
     if out.exists() or out.parent != ROOT.parent.resolve() or not out.name.startswith("rtl-kconfig-"):
         parser.error("must use a NEW rtl-kconfig-* directory alongside HP checkouts")
@@ -204,7 +212,7 @@ def main() -> None:
 
         shadow_manifest = shadow / "dev/pci/files.pci"
         shadow_manifest.write_text(render_private_pci_manifest(
-            old_pci.read_text(), MANIFEST.read_text()))
+            old_pci.read_text(), native_manifest))
         generated = SELECTED.findall(shadow_manifest.read_text())
         if generated != selected or sha(old_pci) != old_hash:
             raise RuntimeError("shadow source closure invalid or original source changed")

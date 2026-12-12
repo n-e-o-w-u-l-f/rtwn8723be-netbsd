@@ -10,11 +10,12 @@ import hashlib
 import json
 from pathlib import Path
 import platform
-import re
 import shutil
 import socket
 import subprocess
 import sys
+
+from configure_hp_native_kernel_shadow import render_private_config, select_native_units
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -50,14 +51,7 @@ def run(command):
 save()
 try:
     manifest = (ROOT / "config/files.rtwn8723be_native").read_text(encoding="utf-8")
-    units = re.findall(r"^file\s+dev/pci/(rtwn8723be_\w+\.c)\s+rtwn8723be_native$",
-                       manifest, re.M)
-    # The current manifest includes the separate TX-DMA and card-disable
-    # owners, world-regdomain policy and pre-RUNNING recovery journal
-    # (48 units).  A prior 43-object build
-    # is historical evidence only.
-    if len(units) != 48 or len(set(units)) != len(units):
-        raise RuntimeError("unexpected native C manifest; re-inventory first")
+    units = select_native_units(manifest, ROOT / "src")
     dest = tree / "sys/dev/pci"
     sources = [ROOT / "src" / name for name in units]
     sources.extend(sorted((ROOT / "src").glob("rtwn8723be*.h")))
@@ -84,10 +78,8 @@ try:
     files.write_text(old.rstrip("\n") + "\n" + begin + manifest.rstrip("\n") +
                      "\n" + end, encoding="utf-8")
     config = tree / "sys/arch/amd64/conf/HP-RTL-NATIVE-20261005"
-    config.write_text('include "arch/amd64/conf/GENERIC"\n'
-                      'ident "HP-RTL-NATIVE-20261005"\n'
-                      'no rtwn*\n'
-                      'rtwn8723be_native* at pci? dev ? function ?\n', encoding="utf-8")
+    config.write_text(render_private_config("arch/amd64/conf/GENERIC", config.name),
+                      encoding="utf-8")
     # Keep /usr/tools and its source-root-specific wrapper untouched.
     tools.mkdir(exist_ok=True)
     (tools / "bin").mkdir(exist_ok=True)
