@@ -226,3 +226,18 @@ Original Git blob: dcff75ff9870b2f7a8bacee16f56b206424594b6.
 Original SHA-256: 3b9cae3e1c6800d778b9f4c21d27e64cc487a4abc9f8e628a921a22849dfa7aa.
 Original UTF-8 length: 64,647 bytes. Earlier entries are historical evidence;
 the current source-specific gates and open acceptance above govern continuation.
+
+## 2026-12-12 · Native 49-unit build configuration and object verification
+
+Both owner-side HP build entry points now read one canonical manifest, including `rtwn8723be_dm.c`. The two independent hard-coded counts of 48 previously rejected the current 49-unit selection before compilation. The private config uses the shared RTL renderer to keep the separate i915 attachment disabled for this candidate.
+
+| Evidence | Result |
+| --- | --- |
+| Source commit | `e03e5daa4e231239536c137ee6f1d89e89ecaa96` |
+| Pinned portable regressions | 81 passed |
+| NetBSD 11 amd64 configure and generated rules on HP | 49/49 passed, original PCI manifest hash unchanged |
+| Native kernel-ABI object compilation | 49/49 ELF64 amd64 relocatable objects; each output independently checked |
+| Relocatable `ld -r` over the 49 exact objects | Passed; SHA-256 `38e5bfeca42bdfcab54f2e3e1c0af584d508a0c4c7401ff725f4989792cffbd9` |
+| Undefined-symbol boundary | 125 unresolved imports; none carry the project prefix `rtwn8723be`. The whole-kernel symbol closure remains to be verified. |
+
+The HP is still running the F77 recovery kernel. The input objects, `/netbsd`, and `/boot.cfg` were preserved. Physical RX/TX, association, WPA2, restart and power-management acceptance remain open. No new kernel was installed or booted.
