@@ -241,3 +241,7 @@ Both owner-side HP build entry points now read one canonical manifest, including
 | Undefined-symbol boundary | 125 unresolved imports; none carry the project prefix `rtwn8723be`. The whole-kernel symbol closure remains to be verified. |
 
 The HP is still running the F77 recovery kernel. The input objects, `/netbsd`, and `/boot.cfg` were preserved. Physical RX/TX, association, WPA2, restart and power-management acceptance remain open. No new kernel was installed or booted.
+
+The checked F77 symbol table defines all 125 external imports of the relocatable WLAN result. This comparison checks the running recovery ABI by name; it is not a link of the candidate kernel. On the HP, 11 full native fixture scripts passed and the twelfth, native provider ownership, passed in baseline-only mode. Two initial invocations failed because the Git reference had not been checked out as files and the ownership fixture lacked its required attempt identifier. Both corrected invocations passed with pinned inputs in a new private workspace.
+
+The [C2H TX/RA source review](docs/RTL8723BE_C2H_TX_RA_PORT_REVIEW_20261212.md) records the remaining TX-report ownership and rate-feedback decisions. It preserves the existing runtime admission gate.
